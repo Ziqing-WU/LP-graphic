@@ -1,0 +1,800 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interactive linear programming graphical solution tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,400;0,500;1,400;1,500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EEF1F5;--surface:#FFFFFF;--paper:#FCFDFE;--ink:#172131;--muted:#5A6679;--faint:#8B96A8;
+  --line:#D8DEE7;--line-strong:#B9C2CF;--grid:#E6EBF1;--axis:#6E7A8C;
+  --accent:#2D55C8;--accent-soft:#E4EAFA;--on-accent:#FFFFFF;
+  --feas:#1F9E84;--feas-edge:#178069;--cut:#D9480F;
+  --good:#1F7A4D;--good-soft:#E1F3E8;--bind:#B42318;--bind-soft:#FDE8E6;--warn:#8A5200;--warn-soft:#FFF3DB;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --math:"STIX Two Text",Cambria,"Times New Roman",serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E131A;--surface:#161D27;--paper:#121922;--ink:#E5EAF1;--muted:#9AA5B5;--faint:#6F7B8C;
+    --line:#27313E;--line-strong:#3A4555;--grid:#1E2733;--axis:#7F8B9C;
+    --accent:#7D9BFF;--accent-soft:#1E2A4A;--on-accent:#0E131A;
+    --feas:#35C3A3;--feas-edge:#4ED3B4;--cut:#FF8A4C;
+    --good:#5ED39A;--good-soft:#123324;--bind:#FF8A80;--bind-soft:#3A1A18;--warn:#F5B84A;--warn-soft:#332611;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E131A;--surface:#161D27;--paper:#121922;--ink:#E5EAF1;--muted:#9AA5B5;--faint:#6F7B8C;
+  --line:#27313E;--line-strong:#3A4555;--grid:#1E2733;--axis:#7F8B9C;
+  --accent:#7D9BFF;--accent-soft:#1E2A4A;--on-accent:#0E131A;
+  --feas:#35C3A3;--feas-edge:#4ED3B4;--cut:#FF8A4C;
+  --good:#5ED39A;--good-soft:#123324;--bind:#FF8A80;--bind-soft:#3A1A18;--warn:#F5B84A;--warn-soft:#332611;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;padding:20px 24px 12px;max-width:1400px;margin:0 auto}
+.top h1{margin:0;font-size:21px;font-weight:600;letter-spacing:-.01em}
+.top p{margin:2px 0 0;color:var(--muted);font-size:14px;max-width:62ch}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.layout{display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr);gap:18px;padding:8px 24px 32px;max-width:1400px;margin:0 auto;align-items:start}
+@media (max-width:880px){.layout{grid-template-columns:minmax(0,1fr);padding:8px 14px 24px}.top{padding:16px 14px 8px}}
+.btn{background:var(--surface);border:1px solid var(--line-strong);border-radius:7px;padding:6px 12px;cursor:pointer;font-size:14px;line-height:1.4}
+.btn:hover{border-color:var(--axis)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:500}
+.btn-primary:hover{filter:brightness(1.07);border-color:var(--accent)}
+.btn-wide{width:100%}
+.check{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--muted);cursor:pointer}
+.check input{accent-color:var(--accent);width:15px;height:15px}
+.panel{display:flex;flex-direction:column;gap:10px}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.step.is-active{border:1.5px solid var(--accent)}
+.step.is-locked{background:transparent;color:var(--faint)}
+.step-head{display:flex;align-items:center;gap:10px}
+.step-head h2{margin:0;font-size:15px;font-weight:600;flex:0 0 auto}
+.step-num{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;font-size:12px;font-weight:600;border:1px solid var(--line-strong);flex:0 0 auto}
+.is-active .step-num{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.is-done .step-num{background:var(--good-soft);border-color:var(--good-soft);color:var(--good)}
+.step-sum{font-family:var(--math);font-size:15px;color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.linkbtn{background:none;border:0;color:var(--accent);cursor:pointer;font-size:13px;padding:2px 4px;margin-left:auto}
+.hint{color:var(--muted);font-size:13px;margin:8px 0 10px}
+.keys{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.keys li{display:flex;gap:8px;align-items:flex-start}
+.sw{width:13px;height:13px;border-radius:3px;flex:0 0 auto;margin-top:3px}
+.sw-cut{background:var(--cut);opacity:.55}
+.sw-feas{background:color-mix(in srgb,var(--feas) 35%,var(--paper));border:1px solid var(--feas-edge)}
+.clist{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:2px}
+.crow{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 6px;border-radius:6px}
+.crow:hover,.crow.hl{background:var(--bg)}
+.crow.off .eq{color:var(--faint);text-decoration:line-through}
+.dot{width:10px;height:10px;border-radius:50%;flex:0 0 auto;display:inline-block}
+.clbl{font-weight:600;font-size:13px;width:24px}
+.eq{font-family:var(--math);font-size:16px;flex:1;min-width:0}
+.mv{font-family:var(--math);font-style:italic}
+.mv sub{font-style:normal;font-size:.7em;vertical-align:-.3em;line-height:0;margin-left:.02em}
+.icon{background:none;border:0;padding:4px;border-radius:5px;cursor:pointer;color:var(--muted);display:inline-grid;place-items:center}
+.icon:hover{background:var(--line);color:var(--ink)}
+.icon svg{width:16px;height:16px}
+.cform{border-top:1px solid var(--line);padding-top:10px}
+.frow{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-family:var(--math);font-size:16px}
+.num{width:58px;height:34px;padding:4px 7px;border:1px solid var(--line-strong);border-radius:6px;background:var(--paper);font-family:var(--mono);font-size:14px}
+.num.wide{width:72px}
+select.num{width:auto;padding:4px 4px}
+.ferr{color:var(--bind);font-size:13px;min-height:0;margin:6px 0 0}
+.ferr:empty{display:none}
+.frow-btns{display:flex;gap:8px;margin-top:10px}
+.frow-btns .btn{flex:1}
+.stack{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.warn{background:var(--warn-soft);color:var(--warn);font-size:13px;padding:8px 10px;border-radius:7px}
+.zrow{display:flex;align-items:center;gap:10px;margin-top:10px}
+.zrow input[type=range]{flex:1;accent-color:var(--accent)}
+.zout{font-family:var(--mono);font-weight:500;min-width:64px;text-align:right}
+.pins{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pins:empty{display:none}
+.pin{background:var(--accent-soft);color:var(--accent);border:0;border-radius:999px;padding:2px 10px;font-family:var(--math);font-size:14px;cursor:pointer}
+.result{margin-top:10px;font-size:14px}
+.result .big{font-family:var(--math);font-size:17px;font-weight:500;margin:4px 0}
+.graph-col{min-width:0;display:flex;flex-direction:column;gap:10px}
+.graph-box{background:var(--paper);border:1px solid var(--line);border-radius:12px;width:100%;aspect-ratio:5/4;max-height:74vh;min-height:320px;position:relative;overflow:hidden}
+.graph-box svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px}
+.legend .lt{color:var(--muted);margin-right:2px}
+.lchip{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:2px 10px 2px 8px;cursor:pointer;font-size:13px;font-weight:500}
+.lchip.off{color:var(--faint)}
+.lchip.off .dot{opacity:.3}
+.lnote{font-family:var(--math);color:var(--muted);font-size:14.5px;margin-left:6px}
+.notes{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.notes:empty{display:none}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h3{margin:0 0 8px;font-size:14px;font-weight:600}
+.tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.twrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th{text-align:left;font-weight:500;color:var(--muted);font-size:12.5px;padding:4px 8px 6px;border-bottom:1px solid var(--line)}
+td{padding:5px 8px;border-bottom:1px solid var(--line);font-family:var(--mono);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tr.hl td{background:var(--bg)}
+tr.best td{background:var(--good-soft)}
+td.lab{font-family:var(--sans);font-weight:600}
+.badge{font-family:var(--sans);font-size:12px;border-radius:5px;padding:1px 7px;font-weight:500}
+.badge.bind{background:var(--bind-soft);color:var(--bind)}
+.badge.free{color:var(--muted)}
+.badge.na{color:var(--faint)}
+.plot-grid{stroke:var(--grid);stroke-width:1}
+.plot-axis{stroke:var(--axis);stroke-width:1.2}
+.plot-tick{fill:var(--muted);font-family:var(--mono);font-size:11px}
+.plot-title{fill:var(--ink);font-family:var(--math);font-size:16px}
+.plot-feas{fill:var(--feas);fill-opacity:.22;stroke:var(--feas-edge);stroke-width:1;stroke-opacity:.5}
+.plot-lbl{font-family:var(--sans);font-size:12.5px;font-weight:600;paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round}
+.plot-acc{fill:var(--accent)}
+.plot-accs{stroke:var(--accent)}
+.vtx .vhit{fill:transparent;cursor:default}
+.vtx .vlabel{opacity:0;transition:opacity .12s}
+.vtx:hover .vlabel{opacity:1}
+.vring{fill:var(--paper);stroke:var(--ink);stroke-width:1.3}
+@media (prefers-reduced-motion: reduce){.vtx .vlabel{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Interactive linear programming graphical solution tool</h1>
+    <p>Build a two-variable linear program one step at a time and read the solution straight off the graph.</p>
+  </div>
+  <div class="tools">
+    <label class="check"><input type="checkbox" id="lockAxes"> Lock axes</label>
+    <button class="btn" id="resetBtn" type="button">Reset example</button>
+    <button class="btn" id="clearBtn" type="button">Clear (blank graph)</button>
+  </div>
+</header>
+<main class="layout">
+  <aside class="panel" id="panel" aria-label="Model steps"></aside>
+  <section class="graph-col" aria-label="Graph and results">
+    <div class="graph-box" id="graphBox"><svg id="plot" role="img" aria-label="Graph of the constraints, feasible region and objective function lines"></svg></div>
+    <div class="legend" id="legend"></div>
+    <div class="notes" id="notes" aria-live="polite"></div>
+    <div id="solution"></div>
+  </section>
+</main>
+<script>
+(function(){
+const $=s=>document.querySelector(s);
+const COLORS=['#7048E8','#C2255C','#8D6E63','#E64980','#607D8B','#9C36B5'];
+const OPS={'<=':'≤','>=':'≥','=':'='};
+const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ICON={
+  eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  eyeOff:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6A17.6 17.6 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
+  edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>',
+  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg>'
+};
+
+const state={constraints:[],nonneg:true,obj:{sense:'min',c1:600,c2:500},step:1,z:null,pinned:[],solution:null,
+  lock:false,view:null,fit:null,editingId:null,hoverId:null,flash:null,nextId:1,colorIdx:0,formErr:'',stepErr:'',objErr:''};
+
+/* ---------- numbers and text ---------- */
+function toFrac(x){
+  if(!isFinite(x))return null;
+  const s=x<0?-1:1;x=Math.abs(x);
+  let h1=1,h0=0,k1=0,k0=1,b=x;
+  for(let i=0;i<32;i++){
+    const a=Math.floor(b);const h2=a*h1+h0,k2=a*k1+k0;
+    if(k2>1000)break;
+    h0=h1;h1=h2;k0=k1;k1=k2;
+    if(Math.abs(x-h1/k1)<=1e-9*(1+x))return{n:s*h1,d:k1};
+    const r=b-a;if(r<1e-12)break;b=1/r;
+  }
+  return null;
+}
+const minus=s=>s.replace(/-/g,'−');
+function fmtNum(x){
+  if(Math.abs(x)<5e-10)return'0';
+  const f=toFrac(x);
+  if(f&&f.d===1)return minus(String(f.n));
+  return minus(String(Math.round(x*100)/100));
+}
+function fmtShort(x){const f=toFrac(x);if(f&&f.d>1)return minus(f.n+'/'+f.d);return fmtNum(x);}
+function fmtExact(x){const f=toFrac(x);if(f&&f.d>1)return minus(f.n+'/'+f.d)+' ≈ '+fmtNum(x);return fmtNum(x);}
+function fmtPt(p){return'('+fmtShort(p.x)+', '+fmtShort(p.y)+')';}
+function parseNum(str){const t=String(str).trim().replace(',','.').replace('−','-');if(t===''||t==='-'||t==='.')return NaN;const n=Number(t);return isFinite(n)?n:NaN;}
+const XV=i=>'<span class="mv">x<sub>'+i+'</sub></span>';
+const ZV='<span class="mv">Z</span>';
+function term(coef,i,first,html){
+  if(Math.abs(coef)<1e-15)return'';
+  const abs=Math.abs(coef);const c=abs===1?'':fmtNum(abs);
+  const sign=coef<0?(first?'−':' − '):(first?'':' + ');
+  return sign+c+(html?XV(i):'x'+(i===1?'₁':'₂'));
+}
+function lhsText(a,b,html){let s=term(a,1,true,html);s+=term(b,2,!s,html);return s||'0';}
+function eqText(k,html){return lhsText(k.a,k.b,html)+' '+OPS[k.op]+' '+fmtNum(k.c);}
+function objText(html){return state.obj.sense+' '+(html?ZV:'Z')+' = '+lhsText(state.obj.c1,state.obj.c2,html);}
+function niceNum(v){
+  if(!(v>0)||!isFinite(v))return 1;
+  const e=Math.pow(10,Math.floor(Math.log10(v)));const f=v/e;
+  return (f<1.5?1:f<3?2:f<7?5:10)*e;
+}
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+/* ---------- geometry ---------- */
+function planes(excludeId){
+  const hs=state.constraints.filter(k=>k.on&&k.id!==excludeId).map(k=>({a:k.a,b:k.b,op:k.op,c:k.c,id:k.id}));
+  if(state.nonneg)hs.push({a:1,b:0,op:'>=',c:0,axis:true},{a:0,b:1,op:'>=',c:0,axis:true});
+  return hs;
+}
+function tolFor(h,x,y){return 1e-7*(1+Math.abs(h.c)+Math.abs(h.a*x)+Math.abs(h.b*y));}
+function satisfies(h,p){
+  const v=h.a*p.x+h.b*p.y,t=tolFor(h,p.x,p.y);
+  if(h.op==='<=')return v<=h.c+t;
+  if(h.op==='>=')return v>=h.c-t;
+  return Math.abs(v-h.c)<=t;
+}
+function near(p,q){return Math.abs(p.x-q.x)<=1e-7*(1+Math.abs(p.x))&&Math.abs(p.y-q.y)<=1e-7*(1+Math.abs(p.y));}
+function dedupe(pts){
+  const out=[];
+  for(const p of pts){if(!out.length||!near(out[out.length-1],p))out.push(p);}
+  if(out.length>1&&near(out[0],out[out.length-1]))out.pop();
+  return out;
+}
+function uniquePts(pts){const out=[];pts.forEach(p=>{if(!out.some(q=>near(p,q)))out.push(p);});return out;}
+function clipHalf(poly,h,sgn){
+  const out=[];const n=poly.length;if(!n)return out;
+  const f=p=>sgn*(h.a*p.x+h.b*p.y-h.c);
+  for(let i=0;i<n;i++){
+    const P=poly[i],Q=poly[(i+1)%n];
+    const fp=f(P),fq=f(Q);
+    const pin=fp<=tolFor(h,P.x,P.y),qin=fq<=tolFor(h,Q.x,Q.y);
+    const cut=()=>{let t=fp/(fp-fq);if(!isFinite(t))t=0;t=Math.max(0,Math.min(1,t));return{x:P.x+t*(Q.x-P.x),y:P.y+t*(Q.y-P.y)};};
+    if(pin&&qin)out.push(Q);
+    else if(pin&&!qin)out.push(cut());
+    else if(!pin&&qin){out.push(cut());out.push(Q);}
+  }
+  return dedupe(out);
+}
+function rectPoly(b){return[{x:b.x0,y:b.y0},{x:b.x1,y:b.y0},{x:b.x1,y:b.y1},{x:b.x0,y:b.y1}];}
+function clipAll(box,hs){
+  let poly=rectPoly(box);
+  for(const h of hs){
+    if(!poly.length)break;
+    if(h.op==='<=')poly=clipHalf(poly,h,1);
+    else if(h.op==='>=')poly=clipHalf(poly,h,-1);
+    else{poly=clipHalf(poly,h,1);if(poly.length)poly=clipHalf(poly,h,-1);}
+  }
+  return poly;
+}
+function polyArea(poly){let s=0;for(let i=0;i<poly.length;i++){const p=poly[i],q=poly[(i+1)%poly.length];s+=p.x*q.y-q.x*p.y;}return Math.abs(s)/2;}
+function snapClean(x){if(Math.abs(x)<1e-10)return 0;const r=Math.round(x);return Math.abs(x-r)<1e-9*(1+Math.abs(x))?r:x;}
+function vertices(hs){
+  const pts=[];
+  for(let i=0;i<hs.length;i++)for(let j=i+1;j<hs.length;j++){
+    const h1=hs[i],h2=hs[j];
+    const det=h1.a*h2.b-h2.a*h1.b;
+    const sc=(Math.abs(h1.a)+Math.abs(h1.b))*(Math.abs(h2.a)+Math.abs(h2.b));
+    if(Math.abs(det)<=1e-12*sc)continue;
+    const p={x:snapClean((h1.c*h2.b-h2.c*h1.b)/det),y:snapClean((h1.a*h2.c-h2.a*h1.c)/det)};
+    if(hs.every(h=>satisfies(h,p))&&!pts.some(q=>near(p,q)))pts.push(p);
+  }
+  return pts;
+}
+function lineSeg(a,b,c,box){
+  const e=1e-9*((box.x1-box.x0)+(box.y1-box.y0));
+  const pts=[];
+  const add=(x,y)=>{if(x>=box.x0-e&&x<=box.x1+e&&y>=box.y0-e&&y<=box.y1+e)pts.push({x,y});};
+  if(Math.abs(b)>1e-15){add(box.x0,(c-a*box.x0)/b);add(box.x1,(c-a*box.x1)/b);}
+  if(Math.abs(a)>1e-15){add((c-b*box.y0)/a,box.y0);add((c-b*box.y1)/a,box.y1);}
+  const u=uniquePts(pts);if(u.length<2)return null;
+  let best=[u[0],u[1]],bd=-1;
+  for(let i=0;i<u.length;i++)for(let j=i+1;j<u.length;j++){const d=Math.hypot(u[i].x-u[j].x,u[i].y-u[j].y);if(d>bd){bd=d;best=[u[i],u[j]];}}
+  return bd>0?best:null;
+}
+function bigScale(){
+  let R=1;
+  vertices(planes()).forEach(p=>{R=Math.max(R,Math.abs(p.x),Math.abs(p.y));});
+  state.constraints.forEach(k=>{if(k.on){const m=Math.max(Math.abs(k.a),Math.abs(k.b));if(m>0)R=Math.max(R,Math.abs(k.c)/m);}});
+  return R;
+}
+function bigBox(M){return{x0:state.nonneg?0:-M,x1:M,y0:state.nonneg?0:-M,y1:M};}
+function feasibleExists(){return clipAll(bigBox(bigScale()*1e6),planes()).length>0;}
+function regionUnbounded(){
+  const M=bigScale()*1e6;const poly=clipAll(bigBox(M),planes());
+  return poly.some(p=>Math.abs(p.x)>=M*0.999||Math.abs(p.y)>=M*0.999);
+}
+
+/* ---------- view and autoscale ---------- */
+function computeTarget(){
+  let pts=[{x:0,y:0}];
+  state.constraints.forEach(k=>{
+    if(!k.on)return;
+    if(Math.abs(k.a)>1e-15)pts.push({x:k.c/k.a,y:0});
+    if(Math.abs(k.b)>1e-15)pts.push({x:0,y:k.c/k.b});
+  });
+  vertices(planes()).forEach(p=>pts.push(p));
+  pts=pts.filter(p=>isFinite(p.x)&&isFinite(p.y));
+  if(state.nonneg)pts=pts.filter(p=>p.x>=-1e-9&&p.y>=-1e-9);
+  let xmin=Math.min(...pts.map(p=>p.x)),xmax=Math.max(...pts.map(p=>p.x));
+  let ymin=Math.min(...pts.map(p=>p.y)),ymax=Math.max(...pts.map(p=>p.y));
+  if(state.nonneg){xmin=0;ymin=0;}else{xmin=Math.min(0,xmin);ymin=Math.min(0,ymin);}
+  let sx=xmax-xmin,sy=ymax-ymin;
+  const ref=Math.max(sx,sy);
+  if(ref<1e-9){sx=10;sy=10;}else{if(sx<ref*1e-3)sx=ref;if(sy<ref*1e-3)sy=ref;}
+  xmax=xmin+sx;ymax=ymin+sy;
+  xmax+=0.15*sx;ymax+=0.15*sy;
+  if(!state.nonneg){xmin-=0.15*sx;ymin-=0.15*sy;}
+  const step=niceNum(Math.max(xmax-xmin,ymax-ymin)/10);
+  return{xmin:Math.floor(xmin/step)*step,xmax:Math.ceil(xmax/step)*step,ymin:Math.floor(ymin/step)*step,ymax:Math.ceil(ymax/step)*step};
+}
+function fitAspect(v,W,H){
+  let{xmin,xmax,ymin,ymax}=v;
+  const kx=W/(xmax-xmin),ky=H/(ymax-ymin);const ratio=kx/ky;
+  if(ratio>1/12&&ratio<12){const k=Math.min(kx,ky);xmax=xmin+W/k;ymax=ymin+H/k;return{xmin,xmax,ymin,ymax,equal:true};}
+  return{xmin,xmax,ymin,ymax,equal:false};
+}
+let animId=null;
+function rescale(force){
+  if(state.lock&&!force&&state.view){renderGraph();return;}
+  const t=computeTarget();
+  if(!state.view||reduceMotion){state.view=t;renderGraph();return;}
+  const from={...state.view};const t0=performance.now();
+  if(animId)cancelAnimationFrame(animId);
+  const tick=now=>{
+    const u=Math.min(1,(now-t0)/320);const e=1-Math.pow(1-u,3);
+    state.view={xmin:from.xmin+(t.xmin-from.xmin)*e,xmax:from.xmax+(t.xmax-from.xmax)*e,ymin:from.ymin+(t.ymin-from.ymin)*e,ymax:from.ymax+(t.ymax-from.ymax)*e};
+    renderGraph();
+    if(u<1)animId=requestAnimationFrame(tick);else{state.view=t;animId=null;renderGraph();}
+  };
+  animId=requestAnimationFrame(tick);
+}
+function zRange(){
+  const v=state.fit||state.view;const{c1,c2}=state.obj;
+  const vals=[[v.xmin,v.ymin],[v.xmax,v.ymin],[v.xmin,v.ymax],[v.xmax,v.ymax]].map(([x,y])=>c1*x+c2*y);
+  let lo=Math.min(...vals),hi=Math.max(...vals);
+  if(hi-lo<1e-12){lo-=1;hi+=1;}
+  const st=niceNum((hi-lo)/200);
+  return{lo:Math.floor(lo/st)*st,hi:Math.ceil(hi/st)*st,st};
+}
+function defaultZ(r){r=r||zRange();const f=state.obj.sense==='min'?0.45:0.25;return Math.round((r.lo+f*(r.hi-r.lo))/r.st)*r.st;}
+function syncSlider(reset){
+  const s=$('#zs');if(!s)return;
+  const r=zRange();
+  if(String(s.min)!==String(r.lo))s.min=r.lo;
+  if(String(s.max)!==String(r.hi))s.max=r.hi;
+  if(String(s.step)!==String(r.st))s.step=r.st;
+  if(reset||state.z==null||state.z<r.lo||state.z>r.hi)state.z=defaultZ(r);
+  if(Number(s.value)!==state.z)s.value=state.z;
+  const o=$('#zout');if(o)o.textContent=fmtNum(state.z);
+}
+
+/* ---------- solver ---------- */
+function solve(){
+  const hs=planes();const{c1,c2,sense}=state.obj;
+  if(!state.constraints.some(k=>k.on)&&!state.nonneg)return{status:'infeasible'};
+  const pts0=vertices(hs);
+  const R=bigScale();const M=R*1e6;
+  const poly=clipAll(bigBox(M),hs);
+  const f=p=>c1*p.x+c2*p.y;
+  const corners=pts0.map(p=>({x:p.x,y:p.y,z:f(p)}));
+  if(!poly.length)return{status:'infeasible',corners};
+  if(c1===0&&c2===0)return{status:'constant',corners};
+  const better=(a,b)=>sense==='max'?a>b:a<b;
+  let best=f(poly[0]);poly.forEach(p=>{if(better(f(p),best))best=f(p);});
+  const onBox=p=>Math.abs(p.x)>=M*0.999||Math.abs(p.y)>=M*0.999;
+  const tz=1e-7*(1+Math.abs(best));
+  const opt=poly.filter(p=>Math.abs(f(p)-best)<=tz);
+  const snap=p=>{const q=pts0.find(v=>Math.abs(v.x-p.x)<=1e-6*(1+Math.abs(p.x))&&Math.abs(v.y-p.y)<=1e-6*(1+Math.abs(p.y)));return q?{x:q.x,y:q.y}:{x:snapClean(p.x),y:snapClean(p.y)};};
+  const real=uniquePts(opt.filter(p=>!onBox(p)).map(snap));
+  if(!real.length)return{status:'unbounded',corners};
+  const rayPts=opt.filter(onBox);
+  let kind='unique',seg=null,ray=null,evalPts=[real[0]];
+  if(rayPts.length){
+    const r=real[0],q=rayPts[0];const L=Math.hypot(q.x-r.x,q.y-r.y);
+    ray={from:r,dir:{x:(q.x-r.x)/L,y:(q.y-r.y)/L}};kind='ray';
+    evalPts=[r,{x:r.x+ray.dir.x*R*0.01,y:r.y+ray.dir.y*R*0.01}];
+  }else if(real.length>=2){
+    let bd=-1;
+    for(let i=0;i<real.length;i++)for(let j=i+1;j<real.length;j++){const d=Math.hypot(real[i].x-real[j].x,real[i].y-real[j].y);if(d>bd){bd=d;seg=[real[i],real[j]];}}
+    kind='edge';evalPts=seg;
+  }
+  const point=kind==='edge'?seg[0]:real[0];
+  const zstar=f(point);
+  const rows=state.constraints.map((k,i)=>{
+    const v=k.a*point.x+k.b*point.y;
+    const slack=k.op==='<='?k.c-v:k.op==='>='?v-k.c:0;
+    const binding=k.on&&evalPts.every(p=>Math.abs(k.a*p.x+k.b*p.y-k.c)<=1e-7*(1+Math.abs(k.c)+Math.abs(k.a*p.x)+Math.abs(k.b*p.y)));
+    return{id:k.id,label:'C'+(i+1),color:k.color,op:k.op,lhs:v,rhs:k.c,slack,binding,on:k.on};
+  });
+  return{status:'optimal',kind,point,seg,ray,z:zstar,rows,binding:rows.filter(r=>r.binding).map(r=>r.id),corners};
+}
+
+/* ---------- graph ---------- */
+function renderGraph(){
+  const box=$('#graphBox'),svg=$('#plot');
+  const Wt=box.clientWidth,Ht=box.clientHeight;
+  if(!state.view||Wt<80||Ht<80)return;
+  const m={l:50,r:16,t:22,b:40};
+  const W=Wt-m.l-m.r,H=Ht-m.t-m.b;
+  svg.setAttribute('viewBox','0 0 '+Wt+' '+Ht);
+  const v=fitAspect(state.view,W,H);state.fit=v;
+  const kx=W/(v.xmax-v.xmin),ky=H/(v.ymax-v.ymin);
+  const X=x=>m.l+(x-v.xmin)*kx,Y=y=>m.t+(v.ymax-y)*ky;
+  const vb={x0:v.xmin,x1:v.xmax,y0:v.ymin,y1:v.ymax};
+  const sol=state.step===3?state.solution:null;
+  const r2=n=>Math.round(n*100)/100;
+  let s='<defs><clipPath id="pc"><rect x="'+m.l+'" y="'+m.t+'" width="'+W+'" height="'+H+'"/></clipPath></defs>';
+
+  const stx=niceNum(64/kx),sty=v.equal?stx:niceNum(64/ky);
+  const tickTxt=x=>minus(String(parseFloat(x.toPrecision(10))));
+  let g='';
+  for(let i=Math.ceil(v.xmin/stx-1e-9);i<=Math.floor(v.xmax/stx+1e-9);i++){
+    const x=i*stx,px=r2(X(x));
+    g+='<line class="plot-grid" x1="'+px+'" y1="'+m.t+'" x2="'+px+'" y2="'+(m.t+H)+'"/>';
+    g+='<text class="plot-tick" x="'+px+'" y="'+(m.t+H+16)+'" text-anchor="middle">'+tickTxt(x)+'</text>';
+  }
+  for(let i=Math.ceil(v.ymin/sty-1e-9);i<=Math.floor(v.ymax/sty+1e-9);i++){
+    const y=i*sty,py=r2(Y(y));
+    g+='<line class="plot-grid" x1="'+m.l+'" y1="'+py+'" x2="'+(m.l+W)+'" y2="'+py+'"/>';
+    if(Math.abs(y)>1e-12||v.xmin<0)g+='<text class="plot-tick" x="'+(m.l-8)+'" y="'+(py+4)+'" text-anchor="end">'+tickTxt(y)+'</text>';
+  }
+  s+=g;
+  const axY=(v.ymin<=0&&v.ymax>=0)?Y(0):m.t+H,axX=(v.xmin<=0&&v.xmax>=0)?X(0):m.l;
+  s+='<line class="plot-axis" x1="'+m.l+'" y1="'+r2(axY)+'" x2="'+(m.l+W)+'" y2="'+r2(axY)+'"/>';
+  s+='<line class="plot-axis" x1="'+r2(axX)+'" y1="'+m.t+'" x2="'+r2(axX)+'" y2="'+(m.t+H)+'"/>';
+  s+='<text class="plot-title" x="'+(m.l+W)+'" y="'+(m.t+H+34)+'" text-anchor="end"><tspan font-style="italic">x</tspan><tspan dy="4" font-size="11">1</tspan></text>';
+  s+='<text class="plot-title" x="'+(m.l-8)+'" y="'+(m.t-7)+'" text-anchor="end"><tspan font-style="italic">x</tspan><tspan dy="4" font-size="11">2</tspan></text>';
+
+  let c='<g clip-path="url(#pc)">';
+  const ptsStr=poly=>poly.map(p=>r2(X(p.x))+','+r2(Y(p.y))).join(' ');
+
+  if(state.flash){
+    const k=state.constraints.find(q=>q.id===state.flash.id);
+    if(k&&k.op!=='='){
+      const el=performance.now()-state.flash.t0;
+      const op=reduceMotion?0.3:Math.max(0,0.38*(1-Math.pow(el/1500,2)));
+      const prev=clipAll(vb,planes(k.id));
+      const opp={a:k.a,b:k.b,c:k.c,op:k.op==='<='?'>=':'<='};
+      const cut=prev.length?clipAll(vb,[]).length&&clipPolyByPlanes(prev,[opp]):[];
+      if(cut&&cut.length>=3)c+='<polygon points="'+ptsStr(cut)+'" style="fill:var(--cut);fill-opacity:'+op.toFixed(3)+'"/>';
+    }
+  }
+
+  const feas=clipAll(vb,planes());
+  if(feas.length>=3&&polyArea(feas)*kx*ky>1){
+    c+='<polygon class="plot-feas" points="'+ptsStr(feas)+'"/>';
+  }else if(feas.length>=2){
+    let a=feas[0],b=feas[1],bd=-1;
+    for(let i=0;i<feas.length;i++)for(let j=i+1;j<feas.length;j++){const d=Math.hypot(feas[i].x-feas[j].x,feas[i].y-feas[j].y);if(d>bd){bd=d;a=feas[i];b=feas[j];}}
+    c+='<line x1="'+r2(X(a.x))+'" y1="'+r2(Y(a.y))+'" x2="'+r2(X(b.x))+'" y2="'+r2(Y(b.y))+'" style="stroke:var(--feas);stroke-width:7;stroke-opacity:.45;stroke-linecap:round"/>';
+  }else if(feas.length===1){
+    c+='<circle cx="'+r2(X(feas[0].x))+'" cy="'+r2(Y(feas[0].y))+'" r="7" style="fill:var(--feas);fill-opacity:.5"/>';
+  }
+
+  let labels='';
+  state.constraints.forEach((k,i)=>{
+    const seg=lineSeg(k.a,k.b,k.c,vb);if(!seg)return;
+    const bind=sol&&sol.status==='optimal'&&sol.binding.includes(k.id);
+    const hov=state.hoverId===k.id;
+    const w=bind?4:hov?3.5:2;
+    const dash=k.on?'':'stroke-dasharray:6 5;';
+    const opac=k.on?1:0.4;
+    c+='<line x1="'+r2(X(seg[0].x))+'" y1="'+r2(Y(seg[0].y))+'" x2="'+r2(X(seg[1].x))+'" y2="'+r2(Y(seg[1].y))+'" style="stroke:'+k.color+';stroke-width:'+w+';stroke-opacity:'+opac+';'+dash+'stroke-linecap:round"/>';
+    let P={x:X(seg[0].x),y:Y(seg[0].y)},Q={x:X(seg[1].x),y:Y(seg[1].y)};
+    if(Q.y<P.y-0.5||(Math.abs(Q.y-P.y)<=0.5&&Q.x>P.x)){const t=P;P=Q;Q=t;}
+    let lx=P.x+(Q.x-P.x)*0.08+7,ly=P.y+(Q.y-P.y)*0.08-5;
+    lx=Math.max(m.l+4,Math.min(m.l+W-24,lx));ly=Math.max(m.t+14,Math.min(m.t+H-6,ly));
+    labels+='<text class="plot-lbl" x="'+r2(lx)+'" y="'+r2(ly)+'" style="fill:'+k.color+';opacity:'+opac+'">C'+(i+1)+'</text>';
+  });
+
+  const obj=state.obj;const hasObj=state.step>=2&&!(obj.c1===0&&obj.c2===0);
+  if(hasObj){
+    state.pinned.forEach(z=>{
+      const sg=lineSeg(obj.c1,obj.c2,z,vb);if(!sg)return;
+      c+='<line class="plot-accs" x1="'+r2(X(sg[0].x))+'" y1="'+r2(Y(sg[0].y))+'" x2="'+r2(X(sg[1].x))+'" y2="'+r2(Y(sg[1].y))+'" style="stroke-width:1.2;stroke-dasharray:5 4;opacity:.75"/>';
+      labels+=isoLabel(sg,fmtNum(z),X,Y,m,W,H,0.75);
+    });
+    let sg=null,A;
+    if(state.step===2){
+      if(state.z==null)state.z=defaultZ();
+      sg=lineSeg(obj.c1,obj.c2,state.z,vb);
+      if(sg){
+        c+='<line class="plot-accs" x1="'+r2(X(sg[0].x))+'" y1="'+r2(Y(sg[0].y))+'" x2="'+r2(X(sg[1].x))+'" y2="'+r2(Y(sg[1].y))+'" style="stroke-width:2"/>';
+        labels+=isoLabel(sg,fmtNum(state.z),X,Y,m,W,H,1);
+      }
+    }else{
+      const zA=(sol&&sol.status==='optimal')?sol.z:(state.pinned.length?state.pinned[state.pinned.length-1]:null);
+      if(zA!=null)sg=lineSeg(obj.c1,obj.c2,zA,vb);
+    }
+    if(sg){A={x:(X(sg[0].x)+X(sg[1].x))/2,y:(Y(sg[0].y)+Y(sg[1].y))/2};}else{A={x:m.l+W*0.5,y:m.t+H*0.5};}
+    const sgn=obj.sense==='max'?1:-1;
+    const px={x:sgn*obj.c1*kx,y:-sgn*obj.c2*ky};const L=Math.hypot(px.x,px.y);
+    if(L>0&&state.step===2){
+      const u={x:px.x/L,y:px.y/L},len=44;
+      const T={x:A.x+u.x*len,y:A.y+u.y*len};
+      const wv={x:-u.y,y:u.x};
+      const hb={x:T.x-u.x*9,y:T.y-u.y*9};
+      c+='<line class="plot-accs" x1="'+r2(A.x)+'" y1="'+r2(A.y)+'" x2="'+r2(hb.x)+'" y2="'+r2(hb.y)+'" style="stroke-width:2"/>';
+      c+='<polygon class="plot-acc" points="'+r2(T.x)+','+r2(T.y)+' '+r2(hb.x+wv.x*4.5)+','+r2(hb.y+wv.y*4.5)+' '+r2(hb.x-wv.x*4.5)+','+r2(hb.y-wv.y*4.5)+'"/>';
+      if(v.equal&&sg){
+        const q=8;
+        c+='<polyline class="plot-accs" fill="none" style="stroke-width:1.1" points="'+r2(A.x+wv.x*q)+','+r2(A.y+wv.y*q)+' '+r2(A.x+wv.x*q+u.x*q)+','+r2(A.y+wv.y*q+u.y*q)+' '+r2(A.x+u.x*q)+','+r2(A.y+u.y*q)+'"/>';
+      }
+      labels+='<text class="plot-lbl plot-acc" x="'+r2(T.x+u.x*10+(u.x<0?-4:4))+'" y="'+r2(T.y+u.y*10+4)+'" text-anchor="'+(u.x<0?'end':'start')+'">'+'Improving direction'+'</text>';
+    }
+  }
+
+  if(sol&&sol.status==='optimal'){
+    const sg=lineSeg(obj.c1,obj.c2,sol.z,vb);
+    if(sg)c+='<line class="plot-accs" x1="'+r2(X(sg[0].x))+'" y1="'+r2(Y(sg[0].y))+'" x2="'+r2(X(sg[1].x))+'" y2="'+r2(Y(sg[1].y))+'" style="stroke-width:3.2"/>';
+    if(sol.kind==='edge'){
+      c+='<line class="plot-accs" x1="'+r2(X(sol.seg[0].x))+'" y1="'+r2(Y(sol.seg[0].y))+'" x2="'+r2(X(sol.seg[1].x))+'" y2="'+r2(Y(sol.seg[1].y))+'" style="stroke-width:8;stroke-linecap:round;opacity:.55"/>';
+    }else if(sol.kind==='ray'){
+      const span=4*Math.max(v.xmax-v.xmin,v.ymax-v.ymin);const f=sol.ray.from,d=sol.ray.dir;
+      c+='<line class="plot-accs" x1="'+r2(X(f.x))+'" y1="'+r2(Y(f.y))+'" x2="'+r2(X(f.x+d.x*span))+'" y2="'+r2(Y(f.y+d.y*span))+'" style="stroke-width:8;stroke-linecap:round;opacity:.55"/>';
+    }
+  }
+  c+='</g>';
+  s+=c;
+
+  const corners=vertices(planes());
+  const optPts=sol&&sol.status==='optimal'?(sol.kind==='edge'?sol.seg:[sol.point]):[];
+  let vt='';
+  corners.forEach(p=>{
+    const cx=X(p.x),cy=Y(p.y);
+    if(cx<m.l-1||cx>m.l+W+1||cy<m.t-1||cy>m.t+H+1)return;
+    if(optPts.some(q=>near(p,q)))return;
+    const zt=state.step===3?'  <tspan font-style="italic" style="font-family:var(--math)">Z</tspan> = '+fmtNum(obj.c1*p.x+obj.c2*p.y):'';
+    const tx=cx+10>m.l+W-120?cx-10:cx+10,anchor=cx+10>m.l+W-120?'end':'start';
+    vt+='<g class="vtx"><circle class="vhit" cx="'+r2(cx)+'" cy="'+r2(cy)+'" r="11"/><circle class="vring" cx="'+r2(cx)+'" cy="'+r2(cy)+'" r="4"/><text class="plot-lbl vlabel" x="'+r2(tx)+'" y="'+r2(Math.max(m.t+14,cy-9))+'" text-anchor="'+anchor+'" style="fill:var(--ink)">'+fmtPt(p)+zt+'</text></g>';
+  });
+  s+=vt;
+  optPts.forEach(p=>{
+    const cx=X(p.x),cy=Y(p.y);
+    s+='<circle cx="'+r2(cx)+'" cy="'+r2(cy)+'" r="7" style="fill:var(--accent);stroke:var(--paper);stroke-width:2.5"/>';
+    const right=cx<m.l+W-150;
+    labels+='<text class="plot-lbl" x="'+r2(right?cx+12:cx-12)+'" y="'+r2(Math.max(m.t+14,cy-11))+'" text-anchor="'+(right?'start':'end')+'" style="fill:var(--accent)">'+fmtPt(p)+'</text>';
+  });
+  s+=labels;
+  svg.innerHTML=s;
+
+  const notes=[];
+  if(!state.constraints.length)notes.push('Add a constraint to start drawing the feasible region.');
+  else if(!feasibleExists())notes.push('No point satisfies all the active constraints, so there is no feasible region.');
+  else if(regionUnbounded())notes.push('The feasible region continues beyond the edges of the graph.');
+  if(!v.equal)notes.push('The two axes use different scales here, so angles on the graph are distorted.');
+  if(state.lock)notes.push('Axes are locked. Uncheck Lock axes to rescale the graph.');
+  const nEl=$('#notes');const html=notes.map(n=>'<div>'+esc(n)+'</div>').join('');
+  if(nEl.innerHTML!==html)nEl.innerHTML=html;
+  if(state.step===2)syncSlider(false);
+}
+function clipPolyByPlanes(poly,hs){
+  let p=poly;
+  for(const h of hs){if(!p.length)break;p=h.op==='<='?clipHalf(p,h,1):h.op==='>='?clipHalf(p,h,-1):clipHalf(clipHalf(p,h,1),h,-1);}
+  return p;
+}
+function isoLabel(sg,text,X,Y,m,W,H,opac){
+  let P={x:X(sg[0].x),y:Y(sg[0].y)},Q={x:X(sg[1].x),y:Y(sg[1].y)};
+  if(Q.y<P.y){const t=P;P=Q;Q=t;}
+  let lx=P.x+(Q.x-P.x)*0.12+8,ly=P.y+(Q.y-P.y)*0.12+2;
+  lx=Math.max(m.l+4,Math.min(m.l+W-80,lx));ly=Math.max(m.t+14,Math.min(m.t+H-6,ly));
+  return '<text class="plot-lbl plot-acc" x="'+(Math.round(lx*100)/100)+'" y="'+(Math.round(ly*100)/100)+'" style="font-family:var(--mono);font-weight:500;font-size:12px;opacity:'+opac+'"><tspan font-style="italic" style="font-family:var(--math);font-size:14px">Z</tspan> = '+esc(text)+'</text>';
+}
+
+/* ---------- panel ---------- */
+function stepCard(n,title,status,body,summary){
+  let h='<section class="step is-'+status+'" aria-label="Step '+n+': '+title+'"><div class="step-head"><span class="step-num">'+n+'</span><h2>'+title+'</h2>';
+  if(status==='done')h+='<span class="step-sum">'+summary+'</span><button class="linkbtn" type="button" data-act="edit" data-step="'+n+'">Edit</button>';
+  h+='</div>';
+  if(status==='active')h+=body;
+  return h+'</section>';
+}
+function step1Body(){
+  let h='<div class="hint">Add constraints one at a time and watch the graph:<ul class="keys"><li><span class="sw sw-cut" aria-hidden="true"></span><span>the orange area that flashes is the part the new constraint rules out;</span></li><li><span class="sw sw-feas" aria-hidden="true"></span><span>the green area is the feasible region, the points that satisfy all the constraints so far.</span></li></ul></div>';
+  if(state.constraints.length){
+    h+='<ul class="clist">';
+    state.constraints.forEach((k,i)=>{
+      h+='<li class="crow'+(k.on?'':' off')+(state.hoverId===k.id?' hl':'')+'" data-hid="'+k.id+'"><span class="dot" style="background:'+k.color+'"></span><span class="clbl">C'+(i+1)+'</span><span class="eq">'+eqText(k,true)+'</span>'+
+        '<button class="icon" type="button" data-act="toggle" data-id="'+k.id+'" aria-label="'+(k.on?'Hide':'Show')+' C'+(i+1)+'" title="'+(k.on?'Hide':'Show')+'">'+(k.on?ICON.eye:ICON.eyeOff)+'</button>'+
+        '<button class="icon" type="button" data-act="editc" data-id="'+k.id+'" aria-label="Edit C'+(i+1)+'" title="Edit">'+ICON.edit+'</button>'+
+        '<button class="icon" type="button" data-act="del" data-id="'+k.id+'" aria-label="Delete C'+(i+1)+'" title="Delete">'+ICON.trash+'</button></li>';
+    });
+    h+='</ul>';
+  }
+  const ed=state.editingId?state.constraints.find(k=>k.id===state.editingId):null;
+  const idx=ed?state.constraints.indexOf(ed)+1:0;
+  const val=x=>ed?esc(fmtNum(x).replace('−','-')):'';
+  h+='<div class="cform">'+
+    '<div class="frow"><input class="num" id="fa" inputmode="decimal" aria-label="Coefficient of x1" placeholder="a" value="'+(ed?val(ed.a):'')+'"><span>'+XV(1)+' +</span>'+
+    '<input class="num" id="fb" inputmode="decimal" aria-label="Coefficient of x2" placeholder="b" value="'+(ed?val(ed.b):'')+'"><span>'+XV(2)+'</span>'+
+    '<select class="num" id="fop" aria-label="Relation">'+['<=','>=','='].map(o=>'<option value="'+o+'"'+((ed?ed.op:'>=')===o?' selected':'')+'>'+OPS[o]+'</option>').join('')+'</select>'+
+    '<input class="num" id="fc" inputmode="decimal" aria-label="Right-hand side" placeholder="c" value="'+(ed?val(ed.c):'')+'"></div>'+
+    '<p class="ferr" id="ferr">'+esc(state.formErr)+'</p>'+
+    '<div class="frow-btns"><button class="btn" type="button" data-act="add">'+(ed?'Update C'+idx:'Add constraint')+'</button>'+(ed?'<button class="btn" type="button" data-act="cancel">Cancel</button>':'')+'</div></div>';
+  h+='<div class="stack"><label class="check"><input type="checkbox" id="nonneg"'+(state.nonneg?' checked':'')+'> <span class="mv-row" style="font-family:var(--math);font-size:16px;color:var(--ink)">'+XV(1)+' ≥ 0 and '+XV(2)+' ≥ 0</span></label>';
+  if(state.constraints.length&&!feasibleExists())h+='<div class="warn">No point satisfies all the constraints. Edit or remove one to continue.</div>';
+  if(state.stepErr)h+='<p class="ferr">'+esc(state.stepErr)+'</p>';
+  h+='<button class="btn btn-primary btn-wide" type="button" data-act="next1">Next: objective</button></div>';
+  return h;
+}
+function step2Body(){
+  const o=state.obj;
+  let h='<p class="hint">Move '+ZV+' to slide the objective function line. The arrow shows the direction that improves the solution.</p>'+
+   '<div class="frow"><select class="num" id="osense" aria-label="Optimization sense"><option value="min"'+(o.sense==='min'?' selected':'')+'>min</option><option value="max"'+(o.sense==='max'?' selected':'')+'>max</option></select>'+
+   '<span>'+ZV+' =</span><input class="num wide" id="oc1" inputmode="decimal" aria-label="Objective coefficient of x1" value="'+esc(fmtNum(o.c1).replace('−','-'))+'"><span>'+XV(1)+' +</span>'+
+   '<input class="num wide" id="oc2" inputmode="decimal" aria-label="Objective coefficient of x2" value="'+esc(fmtNum(o.c2).replace('−','-'))+'"><span>'+XV(2)+'</span></div>'+
+   '<p class="ferr" id="oerr">'+esc(state.objErr)+'</p>'+
+   '<div class="zrow"><label for="zs" style="font-family:var(--math);font-size:17px">'+ZV+'</label><input type="range" id="zs"><span class="zout" id="zout"></span></div>'+
+   '<div class="stack"><button class="btn btn-wide" type="button" data-act="pin">Pin this objective function line</button><div class="pins" id="pins">'+pinsHtml()+'</div>';
+  if(state.stepErr)h+='<p class="ferr">'+esc(state.stepErr)+'</p>';
+  h+='<button class="btn btn-primary btn-wide" type="button" data-act="next2">Next: solve</button></div>';
+  return h;
+}
+function pinsHtml(){return state.pinned.map((z,i)=>'<button class="pin" type="button" data-act="unpin" data-i="'+i+'" aria-label="Remove pinned objective function line Z = '+esc(fmtNum(z))+'">'+ZV+' = '+esc(fmtNum(z))+' ×</button>').join('');}
+function step3Body(){
+  let h='<p class="hint">Find the best objective function line that still touches the feasible region, and the point where it touches.</p>';
+  h+='<button class="btn btn-primary btn-wide" type="button" data-act="solve">Find optimum</button>';
+  const s=state.solution;
+  if(s)h+='<div class="result" aria-live="polite">'+resultHtml(s)+'</div>';
+  return h;
+}
+function resultHtml(s){
+  const dir=state.obj.sense==='min'?'decrease':'increase';
+  if(s.status==='infeasible')return'<div class="warn">Infeasible: no point satisfies all the active constraints.</div>';
+  if(s.status==='unbounded')return'<div class="warn">Unbounded: Z can '+dir+' without limit, so there is no optimal solution.</div>';
+  if(s.status==='constant')return'<div class="warn">Both objective coefficients are zero, so every feasible point gives the same Z.</div>';
+  const bind=s.rows.filter(r=>r.binding).map(r=>'<span style="color:'+r.color+';font-weight:600">'+r.label+'</span>').join(', ')||'none';
+  if(s.kind==='unique')return'<div>Optimal solution</div><div class="big">'+XV(1)+'<sup>*</sup> = '+esc(fmtExact(s.point.x))+'</div><div class="big">'+XV(2)+'<sup>*</sup> = '+esc(fmtExact(s.point.y))+'</div><div class="big">'+ZV+'<sup>*</sup> = '+esc(fmtExact(s.z))+'</div><div>Binding: '+bind+'</div>';
+  if(s.kind==='edge')return'<div>Multiple optimal solutions: every point on the segment from '+esc(fmtPt(s.seg[0]))+' to '+esc(fmtPt(s.seg[1]))+' is optimal.</div><div class="big">'+ZV+'<sup>*</sup> = '+esc(fmtExact(s.z))+'</div><div>Binding along the edge: '+bind+'</div>';
+  return'<div>Multiple optimal solutions: every point on the half-line starting at '+esc(fmtPt(s.point))+' is optimal.</div><div class="big">'+ZV+'<sup>*</sup> = '+esc(fmtExact(s.z))+'</div><div>Binding along it: '+bind+'</div>';
+}
+function renderPanel(){
+  const st=state.step;
+  const sum1=state.constraints.length+' constraint'+(state.constraints.length===1?'':'s');
+  let h=stepCard(1,'Constraints',st===1?'active':'done',st===1?step1Body():'',esc(sum1));
+  h+=stepCard(2,'Objective',st===2?'active':st>2?'done':'locked',st===2?step2Body():'',objText(true));
+  h+=stepCard(3,'Solve',st===3?'active':'locked',st===3?step3Body():'','');
+  $('#panel').innerHTML=h;
+  if(st===2)syncSlider(false);
+}
+function renderLegend(){
+  const el=$('#legend');
+  if(!state.constraints.length){el.innerHTML='';return;}
+  el.innerHTML='<span class="lt">Show or hide:</span>'+state.constraints.map((k,i)=>'<button class="lchip'+(k.on?'':' off')+'" type="button" data-act="ltoggle" data-id="'+k.id+'" data-hid="'+k.id+'" aria-pressed="'+k.on+'" title="'+esc(eqText(k))+'"><span class="dot" style="background:'+k.color+'"></span>C'+(i+1)+'</button>').join('')+(state.nonneg?'<span class="lnote">'+XV(1)+', '+XV(2)+' ≥ 0</span>':'');
+}
+function renderSolution(){
+  const el=$('#solution');const s=state.solution;
+  if(state.step!==3||!s||s.status!=='optimal'){el.innerHTML='';return;}
+  let h='<div class="tables">';
+  if(s.status==='optimal'){
+    const at=s.kind==='unique'?'':'<p class="hint" style="margin:0 0 6px">Values at '+esc(fmtPt(s.point))+'.</p>';
+    h+='<div class="card"><h3>Constraints at the optimum</h3>'+at+'<div class="twrap"><table><thead><tr><th>Constraint</th><th>Left-hand side</th><th>Right-hand side</th><th>Status</th></tr></thead><tbody>';
+    s.rows.forEach(r=>{
+      const status=!r.on?'<span class="badge na">Not applied</span>':r.binding?'<span class="badge bind">Binding</span>':'<span class="badge free">Not binding</span>';
+      h+='<tr data-hid="'+r.id+'"'+(state.hoverId===r.id?' class="hl"':'')+'><td class="lab"><span class="dot" style="background:'+r.color+';margin-right:6px"></span>'+r.label+'</td><td>'+fmtNum(r.lhs)+'</td><td>'+fmtNum(r.rhs)+'</td><td>'+status+'</td></tr>';
+    });
+    h+='</tbody></table></div></div>';
+  }
+  el.innerHTML=h+'</div>';
+}
+function renderAll(){renderPanel();renderLegend();renderGraph();renderSolution();}
+
+/* ---------- actions ---------- */
+function loadDefault(){
+  state.constraints=[];state.nextId=1;state.colorIdx=0;
+  [[5,2,'>=',24],[1,6,'>=',18],[3,3,'>=',24]].forEach(([a,b,op,c])=>addRaw(a,b,op,c));
+  Object.assign(state,{nonneg:true,obj:{sense:'min',c1:600,c2:500},step:1,z:null,pinned:[],solution:null,editingId:null,formErr:'',stepErr:'',objErr:'',flash:null,hoverId:null});
+}
+function addRaw(a,b,op,c){const k={id:state.nextId++,a,b,op,c,on:true,color:COLORS[state.colorIdx++%COLORS.length]};state.constraints.push(k);return k;}
+function startFlash(id){
+  state.flash={id,t0:performance.now()};
+  if(reduceMotion){setTimeout(()=>{if(state.flash&&state.flash.id===id){state.flash=null;renderGraph();}},900);return;}
+  const loop=()=>{
+    if(!state.flash||state.flash.id!==id)return;
+    if(performance.now()-state.flash.t0<1500){if(!animId)renderGraph();requestAnimationFrame(loop);}
+    else{state.flash=null;renderGraph();}
+  };
+  requestAnimationFrame(loop);
+}
+function afterConstraintChange(){
+  if(state.solution)state.solution=solve();
+  renderPanel();renderLegend();renderSolution();
+  rescale(false);
+}
+function submitForm(){
+  const a=parseNum($('#fa').value),b=parseNum($('#fb').value),c=parseNum($('#fc').value),op=$('#fop').value;
+  let err='';
+  if([a,b,c].some(isNaN))err='Enter a number in each field.';
+  else if(a===0&&b===0)err='Give at least one variable a nonzero coefficient.';
+  if(err){state.formErr=err;$('#ferr').textContent=err;return;}
+  state.formErr='';state.stepErr='';
+  let id;
+  if(state.editingId){
+    const k=state.constraints.find(q=>q.id===state.editingId);
+    if(k){k.a=a;k.b=b;k.c=c;k.op=op;id=k.id;}
+    state.editingId=null;
+  }else{id=addRaw(a,b,op,c).id;}
+  afterConstraintChange();
+  if(op!=='=')startFlash(id);
+  const fa=$('#fa');if(fa)fa.focus();
+}
+function toggleC(id){const k=state.constraints.find(q=>q.id===id);if(!k)return;k.on=!k.on;state.stepErr='';afterConstraintChange();}
+function next1(){
+  if(!state.constraints.some(k=>k.on)){state.stepErr='Add at least one constraint first.';renderPanel();return;}
+  if(!feasibleExists()){state.stepErr='The feasible region is empty. Edit or remove a constraint first.';renderPanel();return;}
+  state.stepErr='';state.editingId=null;state.formErr='';state.step=2;state.pinned=[];state.z=defaultZ();
+  renderAll();
+}
+function next2(){
+  if(state.objErr){state.stepErr='Fix the objective coefficients first.';renderPanel();return;}
+  if(state.obj.c1===0&&state.obj.c2===0){state.stepErr='Give the objective at least one nonzero coefficient.';renderPanel();return;}
+  state.stepErr='';state.step=3;state.solution=null;renderAll();
+}
+function editStep(n){
+  state.stepErr='';
+  if(n===1){state.step=1;state.pinned=[];state.solution=null;state.z=null;}
+  if(n===2){state.step=2;state.solution=null;}
+  renderAll();
+}
+function onObjInput(){
+  const a=parseNum($('#oc1').value),b=parseNum($('#oc2').value);
+  if(isNaN(a)||isNaN(b)){state.objErr='Enter a number for each coefficient.';$('#oerr').textContent=state.objErr;return;}
+  state.objErr='';$('#oerr').textContent='';state.stepErr='';
+  state.obj.c1=a;state.obj.c2=b;state.pinned=[];
+  const p=$('#pins');if(p)p.innerHTML='';
+  syncSlider(true);renderGraph();
+}
+
+const panel=$('#panel');
+panel.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  switch(d.act){
+    case'add':submitForm();break;
+    case'cancel':state.editingId=null;state.formErr='';renderPanel();break;
+    case'toggle':toggleC(+d.id);break;
+    case'editc':state.editingId=+d.id;state.formErr='';renderPanel();{const f=$('#fa');if(f)f.focus();}break;
+    case'del':state.constraints=state.constraints.filter(k=>k.id!==+d.id);if(state.editingId===+d.id)state.editingId=null;state.hoverId=null;afterConstraintChange();break;
+    case'next1':next1();break;
+    case'next2':next2();break;
+    case'edit':editStep(+d.step);break;
+    case'pin':if(state.z!=null&&!state.pinned.some(z=>Math.abs(z-state.z)<1e-9)&&state.pinned.length<8){state.pinned.push(state.z);$('#pins').innerHTML=pinsHtml();renderGraph();}break;
+    case'unpin':state.pinned.splice(+d.i,1);$('#pins').innerHTML=pinsHtml();renderGraph();break;
+    case'solve':state.solution=solve();renderPanel();renderSolution();renderGraph();break;
+  }
+});
+panel.addEventListener('input',e=>{
+  const id=e.target.id;
+  if(id==='zs'){state.z=Number(e.target.value);$('#zout').textContent=fmtNum(state.z);renderGraph();}
+  else if(id==='oc1'||id==='oc2')onObjInput();
+  else if(id==='fa'||id==='fb'||id==='fc'){if(state.formErr){state.formErr='';$('#ferr').textContent='';}}
+});
+panel.addEventListener('change',e=>{
+  const id=e.target.id;
+  if(id==='osense'){state.obj.sense=e.target.value;state.pinned=[];$('#pins').innerHTML='';syncSlider(true);renderGraph();}
+  if(id==='nonneg'){state.nonneg=e.target.checked;state.stepErr='';afterConstraintChange();}
+});
+panel.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('.cform')&&e.target.tagName!=='BUTTON'){e.preventDefault();submitForm();}});
+$('#legend').addEventListener('click',e=>{const t=e.target.closest('[data-act="ltoggle"]');if(t)toggleC(+t.dataset.id);});
+function hoverHandler(e){
+  const t=e.target.closest('[data-hid]');const id=t?+t.dataset.hid:null;
+  if(id!==state.hoverId){state.hoverId=id;renderGraph();document.querySelectorAll('[data-hid]').forEach(el=>el.classList.toggle('hl',+el.dataset.hid===id&&el.tagName!=='BUTTON'));}
+}
+['#panel','#legend','#solution'].forEach(sel=>{const el=$(sel);el.addEventListener('mouseover',hoverHandler);el.addEventListener('mouseleave',()=>{if(state.hoverId!==null){state.hoverId=null;renderGraph();document.querySelectorAll('[data-hid].hl').forEach(x=>x.classList.remove('hl'));}});});
+$('#lockAxes').addEventListener('change',e=>{state.lock=e.target.checked;if(!state.lock)rescale(true);else renderGraph();});
+$('#resetBtn').addEventListener('click',()=>{loadDefault();renderPanel();renderLegend();renderSolution();rescale(true);});
+$('#clearBtn').addEventListener('click',()=>{
+  loadDefault();
+  state.constraints=[];state.nextId=1;state.colorIdx=0;state.obj={sense:'min',c1:0,c2:0};
+  renderPanel();renderLegend();renderSolution();rescale(true);
+  const fa=$('#fa');if(fa)fa.focus();
+});
+
+new ResizeObserver(()=>renderGraph()).observe($('#graphBox'));
+loadDefault();
+state.view=computeTarget();
+renderAll();
+})();
+</script>
+</body>
+</html>
